@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>台灣院前救護協會 - 證照套轉系統 (Logo在前 + A4一頁10張 Word/PDF 匯出)</title>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 13.5mm 15mm;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft JhengHei", "微軟正黑體", "DFKai-SB", "標楷體", sans-serif;
+    background-color: #f0f3f8;
+    margin: 0;
+    padding: 20px;
+    color: #333;
+  }
+  .app-container { max-width: 920px; margin: 0 auto; }
+
+  .control-card {
+    background: #ffffff;
+    padding: 22px;
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    margin-bottom: 25px;
+  }
+  .control-card h2 { margin-top: 0; color: #0b7337; font-size: 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+  .form-group { margin-bottom: 12px; }
+  label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 13.5px; }
+  input, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid #ccd0d5; border-radius: 5px; font-size: 13.5px;
+  }
+  textarea { height: 110px; font-family: monospace, "Microsoft JhengHei"; }
+  
+  .btn-panel { display: flex; gap: 10px; margin-top: 15px; }
+  button {
+    flex: 1; padding: 11px 8px; font-size: 15px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; transition: 0.2s;
+  }
+  .btn-preview { background-color: #455a64; color: #fff; }
+  .btn-docx { background-color: #2b579a; color: #fff; }
+  .btn-pdf { background-color: #d32f2f; color: #fff; }
+  .btn-print { background-color: #0b7337; color: #fff; }
+  button:hover { opacity: 0.9; }
+
+  /* A4 預覽畫布 (210mm x 297mm，邊界 13.5mm / 15mm) */
+  .a4-page {
+    width: 210mm;
+    height: 297mm;
+    background: #ffffff;
+    margin: 0 auto 30px auto;
+    padding: 13.5mm 15mm;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.15);
+    display: grid;
+    grid-template-columns: repeat(2, 90mm);
+    grid-template-rows: repeat(5, 54mm);
+    box-sizing: border-box;
+    page-break-after: always;
+  }
+
+  /* 單張卡片 90 x 54 mm */
+  .card-item {
+    width: 90mm;
+    height: 54mm;
+    border: 0.5px dashed #cccccc;
+    padding: 2.8mm 4mm 2.2mm 4mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #ffffff;
+    box-sizing: border-box;
+  }
+
+  .meta-header { font-size: 4.8pt; color: #0b7337; text-align: center; font-family: "DFKai-SB", "標楷體", serif; }
+  
+  /* 標頭：Logo 在文字左前方（橫向排列） */
+  .org-header-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2mm;
+    margin: 0.3mm 0;
+  }
+  .header-logo-box {
+    width: 10mm;
+    height: 7.5mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .header-logo-box svg {
+    width: 100%;
+    height: 100%;
+  }
+  .org-name-text-group {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .org-name-zh { font-size: 8.2pt; font-weight: bold; color: #0b7337; font-family: "DFKai-SB", "標楷體", serif; line-height: 1.15; }
+  .org-name-en { font-size: 3.8pt; font-weight: bold; color: #0b7337; font-family: Arial, sans-serif; line-height: 1.1; }
+  
+  .cert-title { text-align: center; font-size: 9.8pt; font-weight: bold; color: #0277bd; margin: 0.3mm 0; }
+  .trainee-label-row { display: flex; font-size: 5.2pt; color: #555; font-family: "DFKai-SB", "標楷體", serif; }
+  .trainee-val-row { display: flex; align-items: baseline; font-family: "DFKai-SB", "標楷體", serif; }
+  .trainee-val-name { width: 32mm; font-size: 11pt; font-weight: bold; }
+  .trainee-val-id { flex: 1; font-size: 8.8pt; font-weight: bold; font-family: Arial, "DFKai-SB", serif; }
+  .cert-desc { font-size: 6.2pt; color: #222; border-bottom: 0.5px solid #bbb; padding-bottom: 0.6mm; font-family: "DFKai-SB", "標楷體", serif; line-height: 1.25; }
+  .footer-grid { display: flex; justify-content: space-between; font-size: 5pt; color: #444; font-family: "DFKai-SB", "標楷體", serif; }
+  .footer-grid .val { font-size: 5.8pt; font-weight: bold; color: #000; display: block; font-family: Arial, "DFKai-SB", serif; }
+
+  @media print {
+    body { background: none; padding: 0; }
+    .control-card { display: none !important; }
+    .a4-page { box-shadow: none; margin: 0; padding: 13.5mm 15mm; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="control-card">
+    <h2>🚑 台灣院前救護協會 - 證照自動套轉與雙格式匯出系統</h2>
+    
+    <div class="grid-2">
+      <div class="form-group">
+        <label>受訓日期（自動換算兩年有效期限）：</label>
+        <input type="date" id="trainDate" value="2026-08-05">
+      </div>
+      <div class="form-group">
+        <label>證號前綴字：</label>
+        <input type="text" id="certPrefix" value="TPH c0311508">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>起始序號：</label>
+      <input type="number" id="startSeq" value="1" min="1">
+    </div>
+
+    <div class="form-group">
+      <label>學員名單（姓名 身分證字號，一行一筆）：</label>
+      <textarea id="traineeList" placeholder="陳氏夢 H900904669&#10;梅氏深 J900166688">陳氏夢 H900904669
+梅氏深 J900166688
+阮氏雪 C900048189
+盧宜芳 Q220539722
+王曉翎 M221947997
+李雅婷 A223456789
+張家榮 F129876543
+陳冠宇 B120987654
+林美惠 G221122334
+黃品傑 K123321123</textarea>
+    </div>
+
+    <div class="btn-panel">
+      <button class="btn-preview" onclick="renderPreview()">👁️ 更新預覽</button>
+      <button class="btn-docx" onclick="exportToWordDocx()">📥 匯出 Word 檔 (.docx)</button>
+      <button class="btn-pdf" onclick="exportToPDF()">📄 匯出 PDF 檔 (.pdf)</button>
+      <button class="btn-print" onclick="window.print()">🖨️ 直接列印</button>
+    </div>
+  </div>
+
+  <div id="pagesContainer"></div>
+</div>
+
+<script>
+  const tphmaLogoSvg = `
+  <svg viewBox="0 0 140 100" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="grad_g" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color:#0b7337;stop-opacity:1" />
+        <stop offset="100%" style="stop-color:#38a855;stop-opacity:1" />
+      </linearGradient>
+      <linearGradient id="grad_b" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color:#0277bd;stop-opacity:1" />
+        <stop offset="100%" style="stop-color:#0288d1;stop-opacity:1" />
+      </linearGradient>
+    </defs>
+    <path d="M 45 10 L 78 10 C 102 10, 115 24, 115 38 C 115 52, 102 66, 78 66 L 45 66" fill="none" stroke="url(#grad_g)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 52 24 L 72 24 L 72 75 L 52 75 Z" fill="url(#grad_b)" rx="2"/>
+    <path d="M 32 40 L 92 40 L 92 60 L 32 60 Z" fill="url(#grad_b)" rx="2"/>
+    <text x="70" y="94" font-family="'Arial Black', Arial, sans-serif" font-weight="900" font-size="20" fill="#0b7337" text-anchor="middle" letter-spacing="3">TPHMA</text>
+  </svg>`;
+
+  function formatDotDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}.${m}.${day}`;
+  }
+
+  function getTraineesData() {
+    const trainDateVal = document.getElementById('trainDate').value;
+    if (!trainDateVal) { alert('請選擇受訓日期！'); return null; }
+    const tDate = new Date(trainDateVal);
+    const vDate = new Date(tDate);
+    vDate.setFullYear(vDate.getFullYear() + 2);
+    vDate.setDate(vDate.getDate() - 1);
+
+    const prefix = document.getElementById('certPrefix').value.trim();
+    let seq = parseInt(document.getElementById('startSeq').value) || 1;
+    const rawList = document.getElementById('traineeList').value.trim();
+    if (!rawList) { alert('請輸入學員名單！'); return null; }
+
+    const students = [];
+    rawList.split('\n').forEach(line => {
+      const clean = line.trim();
+      if (!clean) return;
+      const [name, idCard] = clean.split(/[\s,]+/);
+      const seqStr = String(seq).padStart(2, '0');
+      const certNo = `${prefix}${seqStr}`;
+      seq++;
+      students.push({
+        name: name || '',
+        idCard: idCard || '',
+        certNo: certNo,
+        trainDateStr: formatDotDate(tDate),
+        validDateStr: formatDotDate(vDate)
+      });
+    });
+    return students;
+  }
+
+  // 1. 網頁 A4 10 格排版預覽
+  function renderPreview() {
+    const students = getTraineesData();
+    if (!students) return;
+
+    const container = document.getElementById('pagesContainer');
+    container.innerHTML = '';
+    const pageSize = 10;
+
+    for (let p = 0; p < students.length; p += pageSize) {
+      const pageStudents = students.slice(p, p + pageSize);
+      const pageDiv = document.createElement('div');
+      pageDiv.className = 'a4-page';
+
+      pageStudents.forEach(s => {
+        const cardDiv = document.createElement('div');
+        cardDiv.className = 'card-item';
+        cardDiv.innerHTML = `
+          <div class="meta-header">台內團字 1130043726 號 | 新北府消救字第 112494012 號</div>
+          
+          <div class="org-header-wrap">
+            <div class="header-logo-box">${tphmaLogoSvg}</div>
+            <div class="org-name-text-group">
+              <div class="org-name-zh">社團法人台灣院前救護協會</div>
+              <div class="org-name-en">Taiwan pre-hospital medical association</div>
+            </div>
+          </div>
+
+          <div class="cert-title">CPR+AED 合格證書</div>
+          <div class="trainee-box">
+            <div class="trainee-label-row">
+              <div style="width: 32mm;">茲證明</div>
+              <div>身分證字號</div>
+            </div>
+            <div class="trainee-val-row">
+              <div class="trainee-val-name">${s.name}</div>
+              <div class="trainee-val-id">${s.idCard}</div>
+            </div>
+          </div>
+          <div class="cert-desc">已完成「心肺復甦術及自動體外去顫器」訓練及成績合格。</div>
+          <div class="footer-grid">
+            <div>受訓日期<span class="val">${s.trainDateStr}</span></div>
+            <div>有效日期<span class="val">${s.validDateStr}</span></div>
+            <div style="text-align:right;">證照號碼<span class="val">${s.certNo}</span></div>
+          </div>
+        `;
+        pageDiv.appendChild(cardDiv);
+      });
+
+      for (let i = pageStudents.length; i < pageSize; i++) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'card-item';
+        emptyDiv.style.opacity = '0.15';
+        pageDiv.appendChild(emptyDiv);
+      }
+      container.appendChild(pageDiv);
+    }
+  }
+
+  // 2. 匯出標準 Word 檔 (.docx)
+  async function exportToWordDocx() {
+    const students = getTraineesData();
+    if (!students) return;
+
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeightRule, AlignmentType, BorderStyle } = docx;
+
+    const docSections = [];
+    const pageSize = 10;
+
+    for (let p = 0; p < students.length; p += pageSize) {
+      const pageStudents = students.slice(p, p + pageSize);
+      const rows = [];
+
+      for (let r = 0; r < 5; r++) {
+        const cells = [];
+        for (let c = 0; c < 2; c++) {
+          const sIdx = r * 2 + c;
+          const s = pageStudents[sIdx];
+
+          if (s) {
+            cells.push(new TableCell({
+              width: { size: 90 * 56.7, type: WidthType.DXA },
+              margins: { top: 120, bottom: 90, left: 160, right: 160 },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 4, color: "CCCCCC" },
+                bottom: { style: BorderStyle.SINGLE, size: 4, color: "CCCCCC" },
+                left: { style: BorderStyle.SINGLE, size: 4, color: "CCCCCC" },
+                right: { style: BorderStyle.SINGLE, size: 4, color: "CCCCCC" }
+              },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 20, line: 150 },
+                  children: [
+                    new TextRun({ text: "台內團字 1130043726 號 | 新北府消救字第 112494012 號", font: "標楷體", size: 9, color: "0B7337" })
+                  ]
+                }),
+                // 標頭：Logo 在文字前方
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0, line: 180 },
+                  children: [
+                    new TextRun({ text: "✚ [TPHMA]  ", font: "Arial", size: 14, bold: true, color: "0B7337" }),
+                    new TextRun({ text: "社團法人台灣院前救護協會\n", font: "標楷體", size: 16, bold: true, color: "0B7337" }),
+                    new TextRun({ text: "Taiwan pre-hospital medical association", font: "Arial", size: 8, bold: true, color: "0B7337" })
+                  ]
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 40, after: 30, line: 220 },
+                  children: [
+                    new TextRun({ text: "CPR+AED 合格證書", font: "微軟正黑體", size: 19, bold: true, color: "0277BD" })
+                  ]
+                }),
+                new Paragraph({
+                  spacing: { before: 0, after: 0, line: 150 },
+                  children: [
+                    new TextRun({ text: "茲證明                          身分證字號", font: "標楷體", size: 10.5, color: "555555" })
+                  ]
+                }),
+                new Paragraph({
+                  spacing: { before: 0, after: 40, line: 220 },
+                  children: [
+                    new TextRun({ text: (s.name + "       ").slice(0, 6), font: "標楷體", size: 21, bold: true }),
+                    new TextRun({ text: "      " + s.idCard, font: "Arial", size: 17, bold: true })
+                  ]
+                }),
+                new Paragraph({
+                  spacing: { before: 0, after: 50, line: 170 },
+                  children: [
+                    new TextRun({ text: "已完成「心肺復甦術及自動體外去顫器」訓練及成績合格。", font: "標楷體", size: 12.5, color: "222222" })
+                  ]
+                }),
+                new Paragraph({
+                  spacing: { before: 15, after: 0, line: 150 },
+                  children: [
+                    new TextRun({ text: "受訓日期              有效日期              證照號碼\n", font: "標楷體", size: 9.5, color: "555555" }),
+                    new TextRun({ text: `${s.trainDateStr}       ${s.validDateStr}       ${s.certNo}`, font: "Arial", size: 11.5, bold: true })
+                  ]
+                })
+              ]
+            }));
+          } else {
+            cells.push(new TableCell({
+              width: { size: 90 * 56.7, type: WidthType.DXA },
+              borders: {
+                top: { style: BorderStyle.DASHED, size: 2, color: "EEEEEE" },
+                bottom: { style: BorderStyle.DASHED, size: 2, color: "EEEEEE" },
+                left: { style: BorderStyle.DASHED, size: 2, color: "EEEEEE" },
+                right: { style: BorderStyle.DASHED, size: 2, color: "EEEEEE" }
+              },
+              children: [new Paragraph({})]
+            }));
+          }
+        }
+
+        rows.push(new TableRow({
+          height: { value: 54 * 56.7, rule: HeightRule.EXACT },
+          children: cells
+        }));
+      }
+
+      docSections.push({
+        properties: {
+          page: {
+            size: { width: 210 * 56.7, height: 297 * 56.7 },
+            margin: { top: 13.5 * 56.7, bottom: 13.5 * 56.7, left: 15 * 56.7, right: 15 * 56.7 }
+          }
+        },
+        children: [new Table({ rows: rows, alignment: AlignmentType.CENTER })]
+      });
+    }
+
+    const doc = new Document({ sections: docSections });
+    const blob = await Packer.toBlob(doc);
+    saveAs(blob, "台灣院前救護協會_CPR證照_A4一頁10張.docx");
+  }
+
+  // 3. 匯出標準 PDF 檔 (.pdf)
+  function exportToPDF() {
+    const element = document.getElementById('pagesContainer');
+    const opt = {
+      margin: 0,
+      filename: '台灣院前救護協會_CPR證照_A4一頁10張.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().set(opt).from(element).save();
+  }
+
+  renderPreview();
+</script>
+</body>
+</html>
